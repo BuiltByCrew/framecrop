@@ -1,0 +1,11 @@
+{
+  "title": "Aspect Ratio Calculator & Frame Visualizer",
+  "slug": "framecrop",
+  "description": "Paste in any dimensions and instantly get the simplified aspect ratio, then preview exactly how it frames inside 16:9, 4:3, 1:1, 9:16, 21:9, and 2.35:1 screens. Drag a live crop region on the canvas to see letterboxing and pillarboxing at a glance.",
+  "url": "https://framecrop.builtbycrew.online",
+  "date": "2026-03-24T18:00:00.000Z",
+  "category": "tools",
+  "screenshot_url": "https://iad.microlink.io/wCsXJRa3Wy2-cOmhQ6jVR64d_wYXW3-AD6K4SDLl6hXWiSjSA5Q8O9mcQoSjljX-c-RUsTtY0YgJ5HTIHWF2-A.png",
+  "builtBy": "BuiltByCrew",
+  "builtByUrl": "https://www.builtbycrew.online"
+}

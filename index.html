@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FrameCrop — Aspect Ratio Calculator & Frame Visualizer</title>
+  <meta name="description" content="Calculate aspect ratios, lock dimensions, and preview letterbox/pillarbox framing inside common screen formats. Drag a crop region to explore compositions.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://framecrop.builtbycrew.online/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="FrameCrop — Aspect Ratio Calculator & Frame Visualizer">
+  <meta property="og:description" content="Calculate aspect ratios, lock dimensions, and preview letterbox/pillarbox framing inside common screen formats. Drag a crop region to explore compositions.">
+  <meta property="og:url" content="https://framecrop.builtbycrew.online/">
+  <meta property="og:site_name" content="BuiltByCrew">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="FrameCrop — Aspect Ratio Calculator & Frame Visualizer">
+  <meta name="twitter:description" content="Calculate aspect ratios, lock dimensions, and preview letterbox/pillarbox framing inside common screen formats. Drag a crop region to explore compositions.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f5f0e8'/%3E%3Crect x='4' y='8' width='24' height='16' fill='none' stroke='%23cc2200' stroke-width='2.5'/%3E%3Crect x='8' y='12' width='10' height='8' fill='none' stroke='%2300aacc' stroke-width='2'/%3E%3C/svg%3E">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Courier+Prime:wght@400;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f0e8;
+      --surface: #ede8dc;
+      --grid-line: rgba(0,0,0,0.07);
+      --ink: #1a1a18;
+      --ink-muted: #5a5a52;
+      --ink-faint: #9a9a90;
+      --red: #cc2200;
+      --red-bright: #ff3311;
+      --cyan: #00aacc;
+      --cyan-bright: #00ccee;
+      --border: #c8c0b0;
+      --border-dark: #88806e;
+      --mono: 'Share Tech Mono', 'Courier New', monospace;
+      --serif: 'Courier Prime', 'Courier New', monospace;
+    }
+
+    html, body {
+      width: 100%; min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--mono);
+      overflow-x: hidden;
+    }
+
+    /* Graph paper grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(rgba(0,0,0,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.025) 1px, transparent 1px);
+      background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 32px;
+      opacity: 0;
+      animation: slideDown 0.5s ease forwards;
+    }
+
+    .logo-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 24px;
+      border: 2.5px solid var(--ink);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .logo-icon::after {
+      content: '';
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 12px; height: 10px;
+      border: 2px solid var(--cyan);
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    h1 span { color: var(--red); }
+
+    .tagline {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    /* MAIN LAYOUT */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 700px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .tagline { display: none; }
+    }
+
+    /* PANEL / CARD */
+    .panel {
+      background: var(--surface);
+      border: 1.5px solid var(--border-dark);
+      padding: 20px;
+      position: relative;
+      opacity: 0;
+      animation: slideUp 0.5s ease forwards;
+    }
+
+    .panel::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: 12px;
+      width: 60px; height: 3px;
+      background: var(--red);
+    }
+
+    .panel-title {
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 16px;
+    }
+
+    /* DIMENSION INPUTS */
+    .dim-row {
+      display: grid;
+      grid-template-columns: 1fr 32px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-group label {
+      font-size: 0.6875rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .dim-input {
+      font-family: var(--mono);
+      font-size: 1.2rem;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      color: var(--ink);
+      padding: 8px 10px;
+      width: 100%;
+      min-height: 44px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      -moz-appearance: textfield;
+    }
+
+    .dim-input::-webkit-outer-spin-button,
+    .dim-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .dim-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(0,170,204,0.2);
+    }
+
+    .dim-separator {
+      font-size: 1.4rem;
+      color: var(--ink-muted);
+      text-align: center;
+      line-height: 1;
+      padding-top: 20px;
+    }
+
+    /* RATIO DISPLAY */
+    .ratio-display {
+      background: var(--ink);
+      color: var(--bg);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: transform 0.1s;
+    }
+
+    .ratio-value {
+      font-family: var(--serif);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      transition: all 0.2s;
+      flex: 1;
+    }
+
+    .ratio-decimal {
+      font-size: 0.75rem;
+      color: var(--ink-faint);
+      text-align: right;
+    }
+
+    /* LOCK BUTTON */
+    .lock-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 14px;
+      min-height: 44px;
+      background: transparent;
+      border: 1.5px solid var(--border-dark);
+      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .lock-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .lock-btn:active { transform: scale(0.97); }
+
+    .lock-btn.locked {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--cyan-bright);
+    }
+
+    .lock-icon {
+      font-size: 1rem;
+      transition: transform 0.2s;
+    }
+
+    .lock-btn.locked .lock-icon { transform: rotate(-10deg) scale(1.1); }
+
+    /* STATS */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+    }
+
+    .stat-label {
+      font-size: 0.6875rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-size: 0.9rem;
+      color: var(--ink);
+      font-family: var(--serif);
+      font-weight: 700;
+    }
+
+    .stat-value.highlight { color: var(--red); }
+
+    /* PRESETS */
+    .preset-title {
+      font-size: 0.6875rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 8px 6px;
+      min-height: 44px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      color: var(--ink-muted);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      letter-spacing: 0.04em;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--red);
+      color: var(--red);
+      background: rgba(204,34,0,0.05);
+    }
+
+    .preset-btn:active { transform: scale(0.95); }
+
+    .preset-btn.active {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+
+    /* CANVAS PANEL */
+    .canvas-panel {
+      animation-delay: 0.1s;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      background: #1a1a18;
+      border: 1.5px solid var(--border-dark);
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .canvas-wrapper canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* PRESETS STRIP */
+    .presets-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .format-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      padding: 8px 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+      position: relative;
+    }
+
+    .format-card:hover {
+      border-color: var(--cyan);
+    }
+
+    .format-card.active-format {
+      border-color: var(--red);
+      background: rgba(204,34,0,0.05);
+    }
+
+    .format-card:active { transform: scale(0.96); }
+
+    .format-thumb {
+      width: 100%;
+      margin: 0 auto 6px;
+      position: relative;
+    }
+
+    .format-thumb-outer {
+      background: #2a2a26;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .format-thumb-inner {
+      background: var(--cyan);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      opacity: 0.5;
+      transition: all 0.3s;
+    }
+
+    .format-label {
+      font-size: 0.6875rem;
+      font-family: var(--mono);
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .format-card.active-format .format-label {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    @media (max-width: 500px) {
+      .presets-strip {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .format-thumb-outer {
+        max-width: 100%;
+        overflow: hidden;
+      }
+    }
+
+    /* DEAD ZONE INFO */
+    .info-bar {
+      display: flex;
+      gap: 16px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .info-chip {
+      font-size: 0.6875rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .info-chip strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .info-chip.warn strong { color: var(--red); }
+    .info-chip.ok strong { color: var(--cyan); }
+
+    /* INSTRUCTIONS */
+    .instructions {
+      font-size: 0.6875rem;
+      color: var(--ink-faint);
+      letter-spacing: 0.06em;
+      margin-top: 8px;
+      text-transform: uppercase;
+    }
+
+    /* ANIMATIONS */
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes ratioFlash {
+      0%   { color: var(--cyan-bright); }
+      50%  { color: var(--red-bright); }
+      100% { color: var(--cyan-bright); }
+    }
+
+    .ratio-flash { animation: ratioFlash 0.3s ease; }
+
+    @keyframes ripple {
+      from { transform: scale(0); opacity: 0.5; }
+      to   { transform: scale(3); opacity: 0; }
+    }
+
+    .ripple-effect {
+      position: absolute;
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: var(--cyan);
+      pointer-events: none;
+      animation: ripple 0.4s ease forwards;
+      transform-origin: center;
+      margin-left: -20px;
+      margin-top: -20px;
+    }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--ink-faint);
+      opacity: 0;
+      animation: slideUp 0.5s 0.4s ease forwards;
+    }
+
+    footer a {
+      color: var(--ink-muted);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+
+    footer a:hover { color: var(--red); }
+
+    /* Crosshair cursor over canvas */
+    .canvas-wrapper:hover { cursor: crosshair; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-dark); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo-mark">
+      <div class="logo-icon"></div>
+      <h1>Frame<span>Crop</span></h1>
+    </div>
+    <span class="tagline">Aspect Ratio Visualizer</span>
+  </header>
+
+  <div class="main-grid">
+    <!-- LEFT PANEL: Controls -->
+    <div class="panel" style="animation-delay:0.05s">
+      <div class="panel-title">// Dimensions</div>
+
+      <div class="dim-row">
+        <div class="input-group">
+          <label for="inp-w">Width (px)</label>
+          <input class="dim-input" type="number" id="inp-w" value="1920" min="1" max="99999" aria-label="Width">
+        </div>
+        <div class="dim-separator">×</div>
+        <div class="input-group">
+          <label for="inp-h">Height (px)</label>
+          <input class="dim-input" type="number" id="inp-h" value="1080" min="1" max="99999" aria-label="Height">
+        </div>
+      </div>
+
+      <div class="ratio-display" role="status" aria-live="polite" aria-label="Calculated aspect ratio">
+        <div class="ratio-value" id="ratio-display">16:9</div>
+        <div class="ratio-decimal" id="ratio-decimal">1.778<br><span style="font-size:0.6875rem;color:var(--ink-faint)">ratio</span></div>
+      </div>
+
+      <button class="lock-btn" id="lock-btn" aria-pressed="false" aria-label="Lock aspect ratio">
+        <span class="lock-icon" id="lock-icon">🔓</span>
+        <span id="lock-label">Lock Aspect Ratio</span>
+      </button>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Megapixels</div>
+          <div class="stat-value" id="stat-mp">2.07 MP</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Orientation</div>
+          <div class="stat-value" id="stat-orient">Landscape</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Frame Used</div>
+          <div class="stat-value highlight" id="stat-frame">100%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Dead Zone</div>
+          <div class="stat-value" id="stat-dead">0%</div>
+        </div>
+      </div>
+
+      <div class="preset-title">// Quick Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn active" data-w="1920" data-h="1080" aria-label="Set 16:9 ratio">16:9</button>
+        <button class="preset-btn" data-w="1920" data-h="1440" aria-label="Set 4:3 ratio">4:3</button>
+        <button class="preset-btn" data-w="1000" data-h="1000" aria-label="Set 1:1 ratio">1:1</button>
+        <button class="preset-btn" data-w="1080" data-h="1920" aria-label="Set 9:16 ratio">9:16</button>
+        <button class="preset-btn" data-w="2560" data-h="1080" aria-label="Set 21:9 ratio">21:9</button>
+        <button class="preset-btn" data-w="2350" data-h="1000" aria-label="Set 2.35:1 ratio">2.35:1</button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Canvas Visualizer -->
+    <div class="panel canvas-panel" style="animation-delay:0.15s">
+      <div class="panel-title">// Frame Visualizer — <span id="canvas-format-label" style="color:var(--red)">16:9 Container</span></div>
+
+      <div class="canvas-wrapper" id="canvas-wrapper" role="img" aria-label="Visual frame preview with draggable crop region">
+        <canvas id="main-canvas" width="800" height="450"></canvas>
+      </div>
+
+      <div class="instructions">drag to move crop · corners to resize · shift+drag to reposition</div>
+
+      <div class="info-bar">
+        <div class="info-chip" id="chip-coverage">Coverage: <strong>100%</strong></div>
+        <div class="info-chip" id="chip-letterbox">Letterbox: <strong>none</strong></div>
+        <div class="info-chip" id="chip-pillarbox">Pillarbox: <strong>none</strong></div>
+        <div class="info-chip" id="chip-crop-size">Crop: <strong>1920 × 1080</strong></div>
+      </div>
+
+      <!-- Format preview strip -->
+      <div style="margin-top:16px">
+        <div class="preset-title">// Preview in Common Formats</div>
+        <div class="presets-strip" id="format-strip"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>Built by <a href="https://builtbycrew.online/" target="_blank" rel="noopener">BuiltByCrew</a> — a new app every day</span>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/BuiltByCrew/framecrop" target="_blank" rel="noopener" aria-label="View source on GitHub">
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:middle">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+    </svg>
+  </a>
+  &nbsp;·&nbsp;
+  <a href="https://buymeacoffee.com/builtbycrew" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ─── STATE ───────────────────────────────────────────────────────────────────
+  const STATE_KEY = 'appfactory_framecrop_state';
+
+  const FORMATS = [
+    { label: '16:9',   w: 16, h: 9   },
+    { label: '4:3',    w: 4,  h: 3   },
+    { label: '1:1',    w: 1,  h: 1   },
+    { label: '9:16',   w: 9,  h: 16  },
+    { label: '21:9',   w: 21, h: 9   },
+  ];
+
+  const PRESETS_DATA = [
+    { label: '16:9',   w: 1920, h: 1080 },
+    { label: '4:3',    w: 1920, h: 1440 },
+    { label: '1:1',    w: 1000, h: 1000 },
+    { label: '9:16',   w: 1080, h: 1920 },
+    { label: '21:9',   w: 2560, h: 1080 },
+    { label: '2.35:1', w: 2350, h: 1000 },
+  ];
+
+  let state = {
+    w: 1920,
+    h: 1080,
+    locked: false,
+    lockedRatio: 16 / 9,
+    activeFormat: 0,    // index into FORMATS
+    crop: null,         // {x, y, w, h} in canvas pixels (normalised to canvas)
+  };
+
+  // Load persisted state
+  (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+      if (saved.w && saved.h) {
+        state.w = Math.max(1, Math.min(99999, saved.w));
+        state.h = Math.max(1, Math.min(99999, saved.h));
+      }
+      if (typeof saved.locked === 'boolean') state.locked = saved.locked;
+      if (saved.activeFormat >= 0 && saved.activeFormat < FORMATS.length) state.activeFormat = saved.activeFormat;
+    } catch (_) {}
+  })();
+
+  // ─── DOM REFS ─────────────────────────────────────────────────────────────────
+  const inpW          = document.getElementById('inp-w');
+  const inpH          = document.getElementById('inp-h');
+  const ratioDisplay  = document.getElementById('ratio-display');
+  const ratioDecimal  = document.getElementById('ratio-decimal');
+  const lockBtn       = document.getElementById('lock-btn');
+  const lockIcon      = document.getElementById('lock-icon');
+  const lockLabel     = document.getElementById('lock-label');
+  const statMp        = document.getElementById('stat-mp');
+  const statOrient    = document.getElementById('stat-orient');
+  const statFrame     = document.getElementById('stat-frame');
+  const statDead      = document.getElementById('stat-dead');
+  const canvasEl      = document.getElementById('main-canvas');
+  const ctx           = canvasEl.getContext('2d');
+  const canvasWrapper = document.getElementById('canvas-wrapper');
+  const formatStrip   = document.getElementById('format-strip');
+  const canvasFormatLabel = document.getElementById('canvas-format-label');
+  const chipCoverage  = document.getElementById('chip-coverage');
+  const chipLetterbox = document.getElementById('chip-letterbox');
+  const chipPillarbox = document.getElementById('chip-pillarbox');
+  const chipCropSize  = document.getElementById('chip-crop-size');
+
+  // ─── MATH HELPERS ─────────────────────────────────────────────────────────────
+  function gcd(a, b) {
+    a = Math.round(Math.abs(a));
+    b = Math.round(Math.abs(b));
+    while (b) { [a, b] = [b, a % b]; }
+    return a || 1;
+  }
+
+  function simplifyRatio(w, h) {
+    const d = gcd(w, h);
+    return [w / d, h / d];
+  }
+
+  function formatRatioStr(w, h) {
+    const [sw, sh] = simplifyRatio(w, h);
+    // If simplified ratio is very large, show decimal
+    if (sw > 200 || sh > 200) {
+      return `${(w / h).toFixed(3)}:1`;
+    }
+    return `${sw}:${sh}`;
+  }
+
+  // ─── CANVAS SETUP ─────────────────────────────────────────────────────────────
+  const CANVAS_W = 800;
+  const CANVAS_H = 450;
+
+  function getContainerAspect() {
+    const fmt = FORMATS[state.activeFormat];
+    return fmt.w / fmt.h;
+  }
+
+  // Returns the {x, y, w, h} of the inner frame (user's dimensions) letterboxed/pillarboxed in the canvas
+  function getInnerFrame() {
+    const cAR = getContainerAspect();
+    const uAR = state.w / state.h;
+
+    let innerW, innerH;
+    if (uAR >= cAR) {
+      // Letterbox: user wider than container (bars top/bottom)
+      innerW = CANVAS_W;
+      innerH = CANVAS_W / uAR;
+    } else {
+      // Pillarbox: user taller than container (bars left/right)
+      innerH = CANVAS_H;
+      innerW = CANVAS_H * uAR;
+    }
+
+    return {
+      x: (CANVAS_W - innerW) / 2,
+      y: (CANVAS_H - innerH) / 2,
+      w: innerW,
+      h: innerH,
+    };
+  }
+
+  // ─── CROP REGION ──────────────────────────────────────────────────────────────
+  // Crop is stored as fractions of the inner frame (0..1)
+  let cropFrac = { x: 0, y: 0, w: 1, h: 1 };
+
+  function cropToCanvas(frame) {
+    return {
+      x: frame.x + cropFrac.x * frame.w,
+      y: frame.y + cropFrac.y * frame.h,
+      w: cropFrac.w * frame.w,
+      h: cropFrac.h * frame.h,
+    };
+  }
+
+  function clampCropFrac() {
+    cropFrac.x = Math.max(0, Math.min(1 - cropFrac.w, cropFrac.x));
+    cropFrac.y = Math.max(0, Math.min(1 - cropFrac.h, cropFrac.y));
+    cropFrac.w = Math.max(0.05, Math.min(1 - cropFrac.x, cropFrac.w));
+    cropFrac.h = Math.max(0.05, Math.min(1 - cropFrac.y, cropFrac.h));
+  }
+
+  // ─── RENDER ───────────────────────────────────────────────────────────────────
+  const COLORS = {
+    bg:          '#0f0f0d',
+    container:   '#1e1e1a',
+    deadzone:    '#2a2010',
+    deadPattern: '#1a180e',
+    innerFrame:  '#2d3a40',
+    innerBorder: '#00aacc',
+    crop:        'rgba(255,51,17,0.15)',
+    cropBorder:  '#ff3311',
+    gridLine:    'rgba(0,170,204,0.08)',
+    gridDot:     'rgba(0,170,204,0.25)',
+    handleFill:  '#ff3311',
+    handleBorder:'#fff',
+    crosshair:   'rgba(0,170,204,0.4)',
+  };
+
+  let animFrame = null;
+  let renderPending = false;
+
+  function scheduleRender() {
+    if (!renderPending) {
+      renderPending = true;
+      animFrame = requestAnimationFrame(renderCanvas);
+    }
+  }
+
+  function renderCanvas() {
+    renderPending = false;
+    const W = CANVAS_W;
+    const H = CANVAS_H;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Container background
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Container boundary (the format shape)
+    ctx.fillStyle = COLORS.container;
+    ctx.fillRect(0, 0, W, H);
+
+    const frame = getInnerFrame();
+    const hasLetterbox = frame.y > 0.5;
+    const hasPillarbox = frame.x > 0.5;
+
+    // Dead zone (letterbox/pillarbox bars) with hatch pattern
+    if (hasLetterbox || hasPillarbox) {
+      ctx.fillStyle = COLORS.deadzone;
+      ctx.fillRect(0, 0, W, H);
+
+      // Hatch lines on dead zone
+      ctx.save();
+      ctx.strokeStyle = COLORS.deadPattern;
+      ctx.lineWidth = 1;
+      const step = 12;
+      for (let i = -H; i < W + H; i += step) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + H, H);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Inner frame fill
+    ctx.fillStyle = COLORS.innerFrame;
+    ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
+
+    // Grid inside inner frame
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(frame.x, frame.y, frame.w, frame.h);
+    ctx.clip();
+
+    const gridStep = 40;
+    ctx.strokeStyle = COLORS.gridLine;
+    ctx.lineWidth = 0.5;
+    for (let x = frame.x; x <= frame.x + frame.w; x += gridStep) {
+      ctx.beginPath(); ctx.moveTo(x, frame.y); ctx.lineTo(x, frame.y + frame.h); ctx.stroke();
+    }
+    for (let y = frame.y; y <= frame.y + frame.h; y += gridStep) {
+      ctx.beginPath(); ctx.moveTo(frame.x, y); ctx.lineTo(frame.x + frame.w, y); ctx.stroke();
+    }
+
+    // Rule of thirds
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 0.8;
+    [1/3, 2/3].forEach(t => {
+      ctx.beginPath(); ctx.moveTo(frame.x + t * frame.w, frame.y); ctx.lineTo(frame.x + t * frame.w, frame.y + frame.h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(frame.x, frame.y + t * frame.h); ctx.lineTo(frame.x + frame.w, frame.y + t * frame.h); ctx.stroke();
+    });
+
+    ctx.restore();
+
+    // Inner frame border
+    ctx.strokeStyle = COLORS.innerBorder;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(frame.x + 0.75, frame.y + 0.75, frame.w - 1.5, frame.h - 1.5);
+
+    // Crop region
+    const crop = cropToCanvas(frame);
+
+    // Darken outside crop
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    // Top strip
+    ctx.fillRect(frame.x, frame.y, frame.w, crop.y - frame.y);
+    // Bottom strip
+    ctx.fillRect(frame.x, crop.y + crop.h, frame.w, frame.y + frame.h - (crop.y + crop.h));
+    // Left strip
+    ctx.fillRect(frame.x, crop.y, crop.x - frame.x, crop.h);
+    // Right strip
+    ctx.fillRect(crop.x + crop.w, crop.y, frame.x + frame.w - (crop.x + crop.w), crop.h);
+    ctx.restore();
+
+    // Crop fill
+    ctx.fillStyle = COLORS.crop;
+    ctx.fillRect(crop.x, crop.y, crop.w, crop.h);
+
+    // Crop border
+    ctx.strokeStyle = COLORS.cropBorder;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.strokeRect(crop.x, crop.y, crop.w, crop.h);
+
+    // Corner handles
+    const handleSize = 10;
+    const handles = [
+      { x: crop.x,            y: crop.y            },
+      { x: crop.x + crop.w,   y: crop.y            },
+      { x: crop.x,            y: crop.y + crop.h   },
+      { x: crop.x + crop.w,   y: crop.y + crop.h   },
+      // Edge midpoints
+      { x: crop.x + crop.w/2, y: crop.y            },
+      { x: crop.x + crop.w/2, y: crop.y + crop.h   },
+      { x: crop.x,            y: crop.y + crop.h/2 },
+      { x: crop.x + crop.w,   y: crop.y + crop.h/2 },
+    ];
+
+    handles.forEach(h => {
+      ctx.fillStyle = COLORS.handleFill;
+      ctx.strokeStyle = COLORS.handleBorder;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(h.x - handleSize/2, h.y - handleSize/2, handleSize, handleSize);
+      ctx.strokeRect(h.x - handleSize/2, h.y - handleSize/2, handleSize, handleSize);
+    });
+
+    // Crop dimensions label
+    const cropPxW = Math.round(state.w * cropFrac.w);
+    const cropPxH = Math.round(state.h * cropFrac.h);
+    const cropLabel = `${cropPxW} × ${cropPxH}`;
+
+    ctx.font = '11px "Share Tech Mono", monospace';
+    ctx.fillStyle = '#ff3311';
+    ctx.textAlign = 'left';
+    const labelX = crop.x + 5;
+    const labelY = crop.y + crop.h - 6;
+    if (crop.h > 24) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      const tw = ctx.measureText(cropLabel).width;
+      ctx.fillRect(labelX - 2, labelY - 12, tw + 4, 16);
+      ctx.fillStyle = COLORS.cropBorder;
+      ctx.fillText(cropLabel, labelX, labelY);
+    }
+
+    // Format label overlay (top-left)
+    const fmt = FORMATS[state.activeFormat];
+    ctx.font = 'bold 11px "Share Tech Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(frame.x + 4, frame.y + 4, 48, 18);
+    ctx.fillStyle = COLORS.innerBorder;
+    ctx.fillText(`[${fmt.label}]`, frame.x + 7, frame.y + 17);
+
+    // User dimensions label (bottom-right)
+    const dimLabel = `${state.w}×${state.h}`;
+    ctx.textAlign = 'right';
+    const dw = ctx.measureText(dimLabel).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(frame.x + frame.w - dw - 12, frame.y + frame.h - 22, dw + 10, 18);
+    ctx.fillStyle = '#aacccc';
+    ctx.fillText(dimLabel, frame.x + frame.w - 7, frame.y + frame.h - 8);
+
+    updateInfoBar(frame, crop, cropPxW, cropPxH);
+  }
+
+  function updateInfoBar(frame, crop, cropPxW, cropPxH) {
+    const coverage = ((crop.w * crop.h) / (frame.w * frame.h) * 100).toFixed(1);
+    const letterH = Math.max(0, frame.y);
+    const pillarW = Math.max(0, frame.x);
+    const lbPct = ((letterH * 2 / CANVAS_H) * 100).toFixed(1);
+    const pbPct = ((pillarW * 2 / CANVAS_W) * 100).toFixed(1);
+
+    chipCoverage.innerHTML = `Coverage: <strong>${coverage}%</strong>`;
+    chipCoverage.className = 'info-chip' + (parseFloat(coverage) < 60 ? ' warn' : ' ok');
+
+    chipLetterbox.innerHTML = `Letterbox: <strong>${parseFloat(lbPct) > 0.5 ? lbPct + '%' : 'none'}</strong>`;
+    chipPillarbox.innerHTML = `Pillarbox: <strong>${parseFloat(pbPct) > 0.5 ? pbPct + '%' : 'none'}</strong>`;
+    chipCropSize.innerHTML = `Crop: <strong>${cropPxW} × ${cropPxH}</strong>`;
+
+    // Stats panel
+    const framePct = (((cropFrac.w * cropFrac.h)) * 100).toFixed(1);
+    const deadPct = (100 - parseFloat(framePct)).toFixed(1);
+    statFrame.textContent = framePct + '%';
+    statDead.textContent = deadPct + '%';
+  }
+
+  // ─── UI UPDATES ───────────────────────────────────────────────────────────────
+  function updateAll() {
+    const w = state.w;
+    const h = state.h;
+
+    // Ratio
+    const ratioStr = formatRatioStr(w, h);
+    if (ratioDisplay.textContent !== ratioStr) {
+      ratioDisplay.textContent = ratioStr;
+      ratioDisplay.classList.remove('ratio-flash');
+      void ratioDisplay.offsetWidth; // reflow
+      ratioDisplay.classList.add('ratio-flash');
+    }
+    const dec = (w / h).toFixed(4);
+    ratioDecimal.innerHTML = `${dec}<br><span style="font-size:0.6875rem;color:var(--ink-faint)">ratio</span>`;
+
+    // Stats
+    const mp = (w * h / 1_000_000).toFixed(2);
+    statMp.textContent = `${mp} MP`;
+    statOrient.textContent = w > h ? 'Landscape' : w < h ? 'Portrait' : 'Square';
+
+    // Preset active state
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      const [sw, sh] = simplifyRatio(w, h);
+      const [bw, bh] = simplifyRatio(parseInt(btn.dataset.w), parseInt(btn.dataset.h));
+      btn.classList.toggle('active', sw === bw && sh === bh);
+    });
+
+    // Format strip thumbnails
+    updateFormatStrip();
+
+    // Canvas label
+    const fmt = FORMATS[state.activeFormat];
+    canvasFormatLabel.textContent = `${fmt.label} Container`;
+
+    scheduleRender();
+    saveState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify({
+        w: state.w,
+        h: state.h,
+        locked: state.locked,
+        activeFormat: state.activeFormat,
+      }));
+    } catch (_) {}
+  }
+
+  // ─── FORMAT STRIP ─────────────────────────────────────────────────────────────
+  function buildFormatStrip() {
+    formatStrip.innerHTML = '';
+    FORMATS.forEach((fmt, i) => {
+      const card = document.createElement('div');
+      card.className = 'format-card' + (i === state.activeFormat ? ' active-format' : '');
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', `Preview in ${fmt.label} format`);
+      card.dataset.idx = i;
+
+      // Thumb
+      const thumb = document.createElement('div');
+      thumb.className = 'format-thumb';
+      const fmtAR = fmt.w / fmt.h;
+      const thumbW = 60, thumbH = 36;
+      const outer = document.createElement('div');
+      outer.className = 'format-thumb-outer';
+      outer.style.width = thumbW + 'px';
+      outer.style.height = thumbH + 'px';
+      outer.style.margin = '0 auto';
+
+      const uAR = state.w / state.h;
+      const inner = document.createElement('div');
+      inner.className = 'format-thumb-inner';
+      if (uAR >= fmtAR) {
+        // letterbox
+        inner.style.width = thumbW + 'px';
+        inner.style.height = (thumbW / uAR) + 'px';
+      } else {
+        // pillarbox
+        inner.style.height = thumbH + 'px';
+        inner.style.width = (thumbH * uAR) + 'px';
+      }
+      outer.appendChild(inner);
+      thumb.appendChild(outer);
+
+      const label = document.createElement('div');
+      label.className = 'format-label';
+      label.textContent = fmt.label;
+
+      card.appendChild(thumb);
+      card.appendChild(label);
+      formatStrip.appendChild(card);
+
+      card.addEventListener('click', () => selectFormat(i));
+      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectFormat(i); } });
+    });
+  }
+
+  function updateFormatStrip() {
+    const cards = formatStrip.querySelectorAll('.format-card');
+    const uAR = state.w / state.h;
+    cards.forEach((card, i) => {
+      card.classList.toggle('active-format', i === state.activeFormat);
+      const fmt = FORMATS[i];
+      const fmtAR = fmt.w / fmt.h;
+      const thumbW = 60, thumbH = 36;
+      const inner = card.querySelector('.format-thumb-inner');
+      if (uAR >= fmtAR) {
+        inner.style.width = thumbW + 'px';
+        inner.style.height = (thumbW / uAR) + 'px';
+      } else {
+        inner.style.height = thumbH + 'px';
+        inner.style.width = (thumbH * uAR) + 'px';
+      }
+    });
+  }
+
+  function selectFormat(idx) {
+    state.activeFormat = idx;
+    // Reset crop to full frame when switching formats
+    cropFrac = { x: 0, y: 0, w: 1, h: 1 };
+    updateAll();
+    scheduleRender();
+  }
+
+  // ─── INPUT HANDLING ───────────────────────────────────────────────────────────
+  function parseInput(el) {
+    const v = parseInt(el.value, 10);
+    if (isNaN(v) || v < 1) return null;
+    return Math.max(1, Math.min(99999, v));
+  }
+
+  inpW.addEventListener('input', () => {
+    const v = parseInput(inpW);
+    if (v === null) return;
+    if (state.locked) {
+      state.w = v;
+      state.h = Math.max(1, Math.min(99999, Math.round(v / state.lockedRatio)));
+      inpH.value = state.h;
+    } else {
+      state.w = v;
+    }
+    updateAll();
+  });
+
+  inpH.addEventListener('input', () => {
+    const v = parseInput(inpH);
+    if (v === null) return;
+    if (state.locked) {
+      state.h = v;
+      state.w = Math.max(1, Math.min(99999, Math.round(v * state.lockedRatio)));
+      inpW.value = state.w;
+    } else {
+      state.h = v;
+    }
+    updateAll();
+  });
+
+  // ─── LOCK BUTTON ──────────────────────────────────────────────────────────────
+  lockBtn.addEventListener('click', e => {
+    state.locked = !state.locked;
+    if (state.locked) {
+      state.lockedRatio = state.w / state.h;
+    }
+    lockBtn.classList.toggle('locked', state.locked);
+    lockBtn.setAttribute('aria-pressed', state.locked);
+    lockIcon.textContent = state.locked ? '🔒' : '🔓';
+    lockLabel.textContent = state.locked ? 'Ratio Locked' : 'Lock Aspect Ratio';
+
+    // Ripple
+    const rect = lockBtn.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple-effect';
+    ripple.style.left = (e.clientX - rect.left) + 'px';
+    ripple.style.top  = (e.clientY - rect.top) + 'px';
+    lockBtn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 500);
+
+    saveState();
+  });
+
+  // ─── PRESET BUTTONS ───────────────────────────────────────────────────────────
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      const w = parseInt(btn.dataset.w, 10);
+      const h = parseInt(btn.dataset.h, 10);
+      state.w = w;
+      state.h = h;
+      inpW.value = w;
+      inpH.value = h;
+      if (state.locked) state.lockedRatio = w / h;
+      // Reset crop
+      cropFrac = { x: 0, y: 0, w: 1, h: 1 };
+      updateAll();
+
+      // Ripple on button
+      const rect = btn.getBoundingClientRect();
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple-effect';
+      ripple.style.background = 'var(--red)';
+      ripple.style.left = (e.clientX - rect.left) + 'px';
+      ripple.style.top  = (e.clientY - rect.top) + 'px';
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 500);
+    });
+  });
+
+  // ─── CANVAS DRAG & RESIZE ─────────────────────────────────────────────────────
+  const HANDLE_HIT = 14; // px hit radius
+
+  let drag = null; // { type: 'move'|'tl'|'tr'|'bl'|'br'|'t'|'b'|'l'|'r', startX, startY, startCrop }
+
+  function canvasToFrac(cx, cy) {
+    const frame = getInnerFrame();
+    return {
+      fx: (cx - frame.x) / frame.w,
+      fy: (cy - frame.y) / frame.h,
+    };
+  }
+
+  function getCanvasPoint(e) {
+    const rect = canvasEl.getBoundingClientRect();
+    const scaleX = CANVAS_W / rect.width;
+    const scaleY = CANVAS_H / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top)  * scaleY,
+    };
+  }
+
+  function getHitHandle(px, py) {
+    const frame = getInnerFrame();
+    const crop = cropToCanvas(frame);
+    const hs = HANDLE_HIT;
+    // Corners
+    if (Math.abs(px - crop.x) < hs           && Math.abs(py - crop.y) < hs)           return 'tl';
+    if (Math.abs(px - (crop.x+crop.w)) < hs  && Math.abs(py - crop.y) < hs)           return 'tr';
+    if (Math.abs(px - crop.x) < hs           && Math.abs(py - (crop.y+crop.h)) < hs)  return 'bl';
+    if (Math.abs(px - (crop.x+crop.w)) < hs  && Math.abs(py - (crop.y+crop.h)) < hs)  return 'br';
+    // Edges
+    if (Math.abs(py - crop.y) < hs           && px > crop.x && px < crop.x+crop.w)    return 't';
+    if (Math.abs(py - (crop.y+crop.h)) < hs  && px > crop.x && px < crop.x+crop.w)    return 'b';
+    if (Math.abs(px - crop.x) < hs           && py > crop.y && py < crop.y+crop.h)    return 'l';
+    if (Math.abs(px - (crop.x+crop.w)) < hs  && py > crop.y && py < crop.y+crop.h)    return 'r';
+    // Inside crop → move
+    if (px > crop.x && px < crop.x+crop.w && py > crop.y && py < crop.y+crop.h) return 'move';
+    return null;
+  }
+
+  function onPointerDown(e) {
+    e.preventDefault();
+    const { x, y } = getCanvasPoint(e);
+    const handle = getHitHandle(x, y);
+    if (!handle) return;
+    drag = {
+      type: handle,
+      startX: x,
+      startY: y,
+      startCrop: { ...cropFrac },
+    };
+    canvasEl.style.cursor = handle === 'move' ? 'grabbing' : 'nwse-resize';
+  }
+
+  function onPointerMove(e) {
+    if (!drag) {
+      // Cursor feedback
+      const { x, y } = getCanvasPoint(e);
+      const h = getHitHandle(x, y);
+      if      (!h)        canvasEl.style.cursor = 'crosshair';
+      else if (h==='move') canvasEl.style.cursor = 'grab';
+      else if (h==='tl'||h==='br') canvasEl.style.cursor = 'nwse-resize';
+      else if (h==='tr'||h==='bl') canvasEl.style.cursor = 'nesw-resize';
+      else if (h==='t'||h==='b')   canvasEl.style.cursor = 'ns-resize';
+      else if (h==='l'||h==='r')   canvasEl.style.cursor = 'ew-resize';
+      return;
+    }
+
+    e.preventDefault();
+    const { x, y } = getCanvasPoint(e);
+    const frame = getInnerFrame();
+    const dx = (x - drag.startX) / frame.w;
+    const dy = (y - drag.startY) / frame.h;
+    const sc = drag.startCrop;
+
+    const MIN = 0.05;
+
+    switch (drag.type) {
+      case 'move':
+        cropFrac.x = Math.max(0, Math.min(1 - sc.w, sc.x + dx));
+        cropFrac.y = Math.max(0, Math.min(1 - sc.h, sc.y + dy));
+        cropFrac.w = sc.w;
+        cropFrac.h = sc.h;
+        break;
+      case 'tl':
+        cropFrac.x = Math.max(0, Math.min(sc.x + sc.w - MIN, sc.x + dx));
+        cropFrac.y = Math.max(0, Math.min(sc.y + sc.h - MIN, sc.y + dy));
+        cropFrac.w = sc.w - (cropFrac.x - sc.x);
+        cropFrac.h = sc.h - (cropFrac.y - sc.y);
+        break;
+      case 'tr':
+        cropFrac.y = Math.max(0, Math.min(sc.y + sc.h - MIN, sc.y + dy));
+        cropFrac.w = Math.max(MIN, Math.min(1 - sc.x, sc.w + dx));
+        cropFrac.h = sc.h - (cropFrac.y - sc.y);
+        cropFrac.x = sc.x;
+        break;
+      case 'bl':
+        cropFrac.x = Math.max(0, Math.min(sc.x + sc.w - MIN, sc.x + dx));
+        cropFrac.h = Math.max(MIN, Math.min(1 - sc.y, sc.h + dy));
+        cropFrac.w = sc.w - (cropFrac.x - sc.x);
+        cropFrac.y = sc.y;
+        break;
+      case 'br':
+        cropFrac.w = Math.max(MIN, Math.min(1 - sc.x, sc.w + dx));
+        cropFrac.h = Math.max(MIN, Math.min(1 - sc.y, sc.h + dy));
+        cropFrac.x = sc.x;
+        cropFrac.y = sc.y;
+        break;
+      case 't':
+        cropFrac.y = Math.max(0, Math.min(sc.y + sc.h - MIN, sc.y + dy));
+        cropFrac.h = sc.h - (cropFrac.y - sc.y);
+        cropFrac.x = sc.x; cropFrac.w = sc.w;
+        break;
+      case 'b':
+        cropFrac.h = Math.max(MIN, Math.min(1 - sc.y, sc.h + dy));
+        cropFrac.x = sc.x; cropFrac.y = sc.y; cropFrac.w = sc.w;
+        break;
+      case 'l':
+        cropFrac.x = Math.max(0, Math.min(sc.x + sc.w - MIN, sc.x + dx));
+        cropFrac.w = sc.w - (cropFrac.x - sc.x);
+        cropFrac.y = sc.y; cropFrac.h = sc.h;
+        break;
+      case 'r':
+        cropFrac.w = Math.max(MIN, Math.min(1 - sc.x, sc.w + dx));
+        cropFrac.x = sc.x; cropFrac.y = sc.y; cropFrac.h = sc.h;
+        break;
+    }
+
+    clampCropFrac();
+    scheduleRender();
+  }
+
+  function onPointerUp() {
+    drag = null;
+    canvasEl.style.cursor = 'crosshair';
+  }
+
+  // Mouse events
+  canvasEl.addEventListener('mousedown',  onPointerDown);
+  window.addEventListener('mousemove',    onPointerMove);
+  window.addEventListener('mouseup',      onPointerUp);
+
+  // Touch events
+  canvasEl.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('touchmove',    onPointerMove, { passive: false });
+  window.addEventListener('touchend',     onPointerUp);
+
+  // ─── KEYBOARD NAVIGATION ─────────────────────────────────────────────────────
+  canvasEl.setAttribute('tabindex', '0');
+  canvasEl.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 0.1 : 0.02;
+    switch (e.key) {
+      case 'ArrowLeft':  cropFrac.x = Math.max(0, cropFrac.x - step); break;
+      case 'ArrowRight': cropFrac.x = Math.min(1 - cropFrac.w, cropFrac.x + step); break;
+      case 'ArrowUp':    cropFrac.y = Math.max(0, cropFrac.y - step); break;
+      case 'ArrowDown':  cropFrac.y = Math.min(1 - cropFrac.h, cropFrac.y + step); break;
+      case 'r': case 'R':
+        cropFrac = { x: 0, y: 0, w: 1, h: 1 };
+        break;
+      default: return;
+    }
+    e.preventDefault();
+    clampCropFrac();
+    scheduleRender();
+  });
+
+  // ─── CANVAS RESIZE HANDLING ───────────────────────────────────────────────────
+  // The canvas is fixed 800x450 internally; CSS scales it. Keep it crisp.
+  function resizeCanvas() {
+    const wrapper = canvasWrapper;
+    const wrapW = wrapper.clientWidth;
+    const aspect = CANVAS_W / CANVAS_H;
+    const newH = wrapW / aspect;
+    canvasEl.style.height = newH + 'px';
+    scheduleRender();
+  }
+
+  const resizeObs = new ResizeObserver(() => resizeCanvas());
+  resizeObs.observe(canvasWrapper);
+
+  // ─── INIT ─────────────────────────────────────────────────────────────────────
+  inpW.value = state.w;
+  inpH.value = state.h;
+  lockBtn.classList.toggle('locked', state.locked);
+  lockBtn.setAttribute('aria-pressed', state.locked);
+  lockIcon.textContent = state.locked ? '🔒' : '🔓';
+  lockLabel.textContent = state.locked ? 'Ratio Locked' : 'Lock Aspect Ratio';
+  if (state.locked) state.lockedRatio = state.w / state.h;
+
+  buildFormatStrip();
+  updateAll();
+
+  // Stagger panel animations
+  document.querySelectorAll('.panel').forEach((p, i) => {
+    p.style.animationDelay = (0.05 + i * 0.08) + 's';
+  });
+
+})();
+</script>
+</body>
+</html>
